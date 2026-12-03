@@ -59,6 +59,49 @@ export type Internship = z.infer<typeof InternshipSchema>
 export type CreateInternshipInput = z.infer<typeof CreateInternshipSchema>
 export type UpdateInternshipInput = z.infer<typeof UpdateInternshipSchema>
 
+export const ApplicationKitSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().default(""),
+  targetRole: z.string().default(""),
+  resumeLabel: z.string().default(""),
+  resumeLink: z.string().default(""),
+  portfolioLink: z.string().default(""),
+  emailSubject: z.string().default(""),
+  emailBody: z.string().default(""),
+  coverNote: z.string().default(""),
+  notes: z.string().default(""),
+  createdAt: z.string().default(() => new Date().toISOString()),
+  updatedAt: z.string().default(() => new Date().toISOString()),
+})
+
+export const CreateApplicationKitSchema = z.object({
+  name: z.string().optional().default("New Application Kit"),
+  targetRole: z.string().optional().default(""),
+  resumeLabel: z.string().optional().default(""),
+  resumeLink: z.string().optional().default(""),
+  portfolioLink: z.string().optional().default(""),
+  emailSubject: z.string().optional().default(""),
+  emailBody: z.string().optional().default(""),
+  coverNote: z.string().optional().default(""),
+  notes: z.string().optional().default(""),
+})
+
+export const UpdateApplicationKitSchema = z.object({
+  name: z.string().optional(),
+  targetRole: z.string().optional(),
+  resumeLabel: z.string().optional(),
+  resumeLink: z.string().optional(),
+  portfolioLink: z.string().optional(),
+  emailSubject: z.string().optional(),
+  emailBody: z.string().optional(),
+  coverNote: z.string().optional(),
+  notes: z.string().optional(),
+})
+
+export type ApplicationKit = z.infer<typeof ApplicationKitSchema>
+export type CreateApplicationKitInput = z.input<typeof CreateApplicationKitSchema>
+export type UpdateApplicationKitInput = z.infer<typeof UpdateApplicationKitSchema>
+
 export type EditableColumnKey =
   | "company"
   | "role"

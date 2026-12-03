@@ -1,16 +1,22 @@
 "use client"
 
-import { LayoutDashboard } from "lucide-react"
+import { FileText, LayoutDashboard } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-export type SheetTabId = "dashboard" | "all" | "followup" | "active" | "closed"
+export type SheetTabId =
+  | "dashboard"
+  | "templates"
+  | "all"
+  | "followup"
+  | "active"
+  | "closed"
 
 export interface SheetTabItem {
   id: SheetTabId
   label: string
   count?: number
   highlight?: boolean
-  icon?: "dashboard"
+  icon?: "dashboard" | "templates"
 }
 
 interface SheetTabsProps {
@@ -46,6 +52,9 @@ export function SheetTabs({
               {tab.icon === "dashboard" && (
                 <LayoutDashboard className="size-3.5 shrink-0" />
               )}
+              {tab.icon === "templates" && (
+                <FileText className="size-3.5 shrink-0" />
+              )}
               <span>{tab.label}</span>
               {typeof tab.count === "number" && (
                 <span
@@ -68,6 +77,10 @@ export function SheetTabs({
         {activeTab === "dashboard" ? (
           <span className="font-mono">
             {visibleCount} total tracked
+          </span>
+        ) : activeTab === "templates" ? (
+          <span className="font-mono">
+            {visibleCount} saved kit{visibleCount === 1 ? "" : "s"}
           </span>
         ) : (
           <>

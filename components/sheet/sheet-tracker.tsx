@@ -2,13 +2,16 @@
 
 import { useMemo, useState } from "react"
 import {
+  ApplicationKit,
   CLOSED_STATUSES,
   ColumnKey,
+  CreateApplicationKitInput,
   EditableColumnKey,
   Internship,
   InternshipStatus,
   LocationFilter,
   SHEET_COLUMNS,
+  UpdateApplicationKitInput,
   getFollowUpState,
   getTodayDateString,
   matchesLocationFilter,
@@ -20,9 +23,11 @@ import { SaveStatus, SheetHeader } from "./sheet-header"
 import { SheetTabId, SheetTabItem, SheetTabs } from "./sheet-tabs"
 import { SheetToolbar } from "./sheet-toolbar"
 import { ActiveCell, SpreadsheetGrid } from "./spreadsheet-grid"
+import { TemplatesView } from "./templates-view"
 
 interface SheetTrackerProps {
   initialData: Internship[]
+  initialKits: ApplicationKit[]
 }
 
 function escapeCsvField(val: string): string {
@@ -32,8 +37,9 @@ function escapeCsvField(val: string): string {
   return val
 }
 
-export function SheetTracker({ initialData }: SheetTrackerProps) {
+export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
   const [rows, setRows] = useState<Internship[]>(initialData)
+  const [kits, setKits] = useState<ApplicationKit[]>(initialKits)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved")
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<InternshipStatus | "ALL">(
@@ -62,6 +68,12 @@ export function SheetTracker({ initialData }: SheetTrackerProps) {
     const closedCount = rows.filter((r) => CLOSED_STATUSES.has(r.status)).length
     return [
       { id: "dashboard", label: "Dashboard", icon: "dashboard" },
+      {
+        id: "templates",
+        label: "CV & Email Kits",
+        count: kits.length,
+        icon: "templates",
+      },
       { id: "all", label: "All Applications", count: rows.length },
       {
         id: "followup",
@@ -72,7 +84,7 @@ export function SheetTracker({ initialData }: SheetTrackerProps) {
       { id: "active", label: "Active Pipeline", count: activeCount },
       { id: "closed", label: "Closed", count: closedCount },
     ]
-  }, [rows, dueCount])
+  }, [rows, kits.length, dueCount])
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -195,6 +207,96 @@ export function SheetTracker({ initialData }: SheetTrackerProps) {
         body: JSON.stringify({ ids }),
       })
       if (!res.ok) throw new Error("Failed to delete rows")
+      setSaveStatus("saved")
+    } catch {
+      setSaveStatus("error")
+    }
+  }
+
+  async function handleCreateKit(
+    input?: CreateApplicationKitInput
+  ): Promise<ApplicationKit | null> {
+    setSaveStatus("saving")
+    try {
+      const res = await fetch("/api/kits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input ?? {}),
+      })
+      if (!res.ok) throw new Error("Failed to create kit")
+      const json = await res.json()
+      const created: ApplicationKit = json.data
+      setKits((prev) => [...prev, created])
+      setSaveStatus("saved")
+      return created
+    } catch {
+      setSaveStatus("error")
+      return null
+    }
+  }
+
+  async function handleUpdateKit(
+    id: string,
+    patch: UpdateApplicationKitInput
+  ) {
+    setSaveStatus("saving")
+    try {
+      const res = await fetch(`/api/kits/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      })
+      if (!res.ok) throw new Error("Failed to update kit")
+      const json = await res.json()
+      setKits((prev) => prev.map((k) => (k.id === id ? json.data : k)))
+      setSaveStatus("saved")
+    } catch {
+      setSaveStatus("error")
+    }
+  }
+
+  async function handleDeleteKit(id: string) {
+    setKits((prev) => prev.filter((k) => k.id !== id))
+    setSaveStatus("saving")
+    try {
+      const res = await fetch(`/api/kits/${id}`, {
+        method: "DELETE",
+      })
+      if (!res.ok) throw new Error("Failed to delete kit")
+      setSaveStatus("saved")
+    } catch {
+      setSaveStatus("error")
+    }
+  }
+
+  async function handleMarkApplied(rowId: string) {
+    const existing = rows.find((r) => r.id === rowId)
+    if (!existing) return
+    const dateSent = existing.dateSent || todayStr
+    const followUpDate =
+      existing.followUpDate || suggestFollowUpDate(dateSent, 7)
+    const patch = {
+      status: "Applied" as InternshipStatus,
+      dateSent,
+      followUpDate,
+    }
+    setRows((prev) =>
+      prev.map((r) =>
+        r.id === rowId
+          ? { ...r, ...patch, updatedAt: new Date().toISOString() }
+          : r
+      )
+    )
+    setSaveStatus("saving")
+    try {
+      const res = await fetch(`/api/internships/${rowId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      })
+      if (!res.ok) throw new Error("Failed to update status")
+      const json = await res.json()
+      setRows((prev) => prev.map((r) => (r.id === rowId ? json.data : r)))
       setSaveStatus("saved")
     } catch {
       setSaveStatus("error")
@@ -353,6 +455,15 @@ export function SheetTracker({ initialData }: SheetTrackerProps) {
           }}
           onJumpToTab={(tab) => setActiveTab(tab)}
         />
+      ) : activeTab === "templates" ? (
+        <TemplatesView
+          kits={kits}
+          rows={rows}
+          onCreateKit={handleCreateKit}
+          onUpdateKit={handleUpdateKit}
+          onDeleteKit={handleDeleteKit}
+          onMarkApplied={handleMarkApplied}
+        />
       ) : (
         <>
           <SheetToolbar
@@ -414,7 +525,13 @@ export function SheetTracker({ initialData }: SheetTrackerProps) {
         tabs={tabs}
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        visibleCount={activeTab === "dashboard" ? rows.length : filteredRows.length}
+        visibleCount={
+          activeTab === "dashboard"
+            ? rows.length
+            : activeTab === "templates"
+              ? kits.length
+              : filteredRows.length
+        }
       />
     </div>
   )
