@@ -7,11 +7,14 @@ import {
   EditableColumnKey,
   Internship,
   InternshipStatus,
+  LocationFilter,
   SHEET_COLUMNS,
   getFollowUpState,
   getTodayDateString,
+  matchesLocationFilter,
   suggestFollowUpDate,
 } from "@/lib/types"
+import { DashboardView } from "./dashboard-view"
 import { FormulaBar } from "./formula-bar"
 import { SaveStatus, SheetHeader } from "./sheet-header"
 import { SheetTabId, SheetTabItem, SheetTabs } from "./sheet-tabs"
@@ -36,6 +39,7 @@ export function SheetTracker({ initialData }: SheetTrackerProps) {
   const [statusFilter, setStatusFilter] = useState<InternshipStatus | "ALL">(
     "ALL"
   )
+  const [locationFilter, setLocationFilter] = useState<LocationFilter>("ALL")
   const [activeTab, setActiveTab] = useState<SheetTabId>("all")
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [activeCell, setActiveCell] = useState<ActiveCell | null>(null)
@@ -57,6 +61,7 @@ export function SheetTracker({ initialData }: SheetTrackerProps) {
     const activeCount = rows.filter((r) => !CLOSED_STATUSES.has(r.status)).length
     const closedCount = rows.filter((r) => CLOSED_STATUSES.has(r.status)).length
     return [
+      { id: "dashboard", label: "Dashboard", icon: "dashboard" },
       { id: "all", label: "All Applications", count: rows.length },
       {
         id: "followup",
@@ -85,6 +90,10 @@ export function SheetTracker({ initialData }: SheetTrackerProps) {
         return false
       }
 
+      if (!matchesLocationFilter(row, locationFilter)) {
+        return false
+      }
+
       if (q) {
         const haystack = [
           row.company,
@@ -100,7 +109,7 @@ export function SheetTracker({ initialData }: SheetTrackerProps) {
 
       return true
     })
-  }, [rows, activeTab, statusFilter, searchQuery, todayStr])
+  }, [rows, activeTab, statusFilter, locationFilter, searchQuery, todayStr])
 
   async function handleAddRow() {
     setSaveStatus("saving")
@@ -123,6 +132,7 @@ export function SheetTracker({ initialData }: SheetTrackerProps) {
       setRows((prev) => [...prev, created])
       setActiveTab("all")
       setStatusFilter("ALL")
+      setLocationFilter("ALL")
       setSearchQuery("")
       const targetCell: ActiveCell = { rowId: created.id, colKey: "company" }
       setActiveCell(targetCell)
@@ -325,62 +335,86 @@ export function SheetTracker({ initialData }: SheetTrackerProps) {
         dueCount={dueCount}
         onJumpToFollowUp={() => setActiveTab("followup")}
       />
-      <SheetToolbar
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
-        selectedCount={selectedIds.size}
-        onAddRow={handleAddRow}
-        onDeleteSelected={handleDeleteSelected}
-        onExportCsv={handleExportCsv}
-      />
-      <FormulaBar
-        key={`${activeCellMeta.cellRef}:${activeCellMeta.value}`}
-        cellRef={activeCellMeta.cellRef}
-        value={activeCellMeta.value}
-        readOnly={activeCellMeta.readOnly}
-        onCommit={(nextVal) => {
-          if (activeCell && activeCellMeta.colKey && !activeCellMeta.readOnly) {
-            handleCommitCell(
-              activeCell.rowId,
-              activeCellMeta.colKey as EditableColumnKey,
-              nextVal
-            )
-          }
-        }}
-      />
-      <SpreadsheetGrid
-        rows={filteredRows}
-        selectedIds={selectedIds}
-        activeCell={activeCell}
-        editingCell={editingCell}
-        initialEditValue={initialEditValue}
-        onToggleRow={handleToggleRow}
-        onToggleAll={handleToggleAll}
-        onSelectCell={(cell) => {
-          setActiveCell(cell)
-          setEditingCell(null)
-          setInitialEditValue(null)
-        }}
-        onStartEdit={(cell, initVal) => {
-          setActiveCell(cell)
-          setInitialEditValue(initVal ?? null)
-          setEditingCell(cell)
-        }}
-        onStopEdit={() => {
-          setEditingCell(null)
-          setInitialEditValue(null)
-        }}
-        onCommitCell={handleCommitCell}
-        onAddRow={handleAddRow}
-        onKeyDownGrid={handleKeyDownGrid}
-      />
+      {activeTab === "dashboard" ? (
+        <DashboardView
+          rows={rows}
+          todayStr={todayStr}
+          onSelectStatus={(status) => {
+            setStatusFilter(status)
+            setLocationFilter("ALL")
+            setSearchQuery("")
+            setActiveTab("all")
+          }}
+          onSelectLocation={(location) => {
+            setLocationFilter(location)
+            setStatusFilter("ALL")
+            setSearchQuery("")
+            setActiveTab("all")
+          }}
+          onJumpToTab={(tab) => setActiveTab(tab)}
+        />
+      ) : (
+        <>
+          <SheetToolbar
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            locationFilter={locationFilter}
+            onLocationFilterChange={setLocationFilter}
+            selectedCount={selectedIds.size}
+            onAddRow={handleAddRow}
+            onDeleteSelected={handleDeleteSelected}
+            onExportCsv={handleExportCsv}
+          />
+          <FormulaBar
+            key={`${activeCellMeta.cellRef}:${activeCellMeta.value}`}
+            cellRef={activeCellMeta.cellRef}
+            value={activeCellMeta.value}
+            readOnly={activeCellMeta.readOnly}
+            onCommit={(nextVal) => {
+              if (activeCell && activeCellMeta.colKey && !activeCellMeta.readOnly) {
+                handleCommitCell(
+                  activeCell.rowId,
+                  activeCellMeta.colKey as EditableColumnKey,
+                  nextVal
+                )
+              }
+            }}
+          />
+          <SpreadsheetGrid
+            rows={filteredRows}
+            selectedIds={selectedIds}
+            activeCell={activeCell}
+            editingCell={editingCell}
+            initialEditValue={initialEditValue}
+            onToggleRow={handleToggleRow}
+            onToggleAll={handleToggleAll}
+            onSelectCell={(cell) => {
+              setActiveCell(cell)
+              setEditingCell(null)
+              setInitialEditValue(null)
+            }}
+            onStartEdit={(cell, initVal) => {
+              setActiveCell(cell)
+              setInitialEditValue(initVal ?? null)
+              setEditingCell(cell)
+            }}
+            onStopEdit={() => {
+              setEditingCell(null)
+              setInitialEditValue(null)
+            }}
+            onCommitCell={handleCommitCell}
+            onAddRow={handleAddRow}
+            onKeyDownGrid={handleKeyDownGrid}
+          />
+        </>
+      )}
       <SheetTabs
         tabs={tabs}
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        visibleCount={filteredRows.length}
+        visibleCount={activeTab === "dashboard" ? rows.length : filteredRows.length}
       />
     </div>
   )

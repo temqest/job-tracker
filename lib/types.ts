@@ -44,7 +44,16 @@ export const CreateInternshipSchema = z.object({
   notes: z.string().optional().default(""),
 })
 
-export const UpdateInternshipSchema = CreateInternshipSchema.partial()
+export const UpdateInternshipSchema = z.object({
+  company: z.string().optional(),
+  role: z.string().optional(),
+  status: z.enum(INTERNSHIP_STATUSES).optional(),
+  dateSent: z.string().optional(),
+  followUpDate: z.string().optional(),
+  contact: z.string().optional(),
+  applicationLink: z.string().optional(),
+  notes: z.string().optional(),
+})
 
 export type Internship = z.infer<typeof InternshipSchema>
 export type CreateInternshipInput = z.infer<typeof CreateInternshipSchema>
@@ -127,6 +136,70 @@ export const STATUS_STYLES: Record<
     text: "text-zinc-600 dark:text-zinc-400",
     dot: "bg-zinc-400",
   },
+}
+
+export const LOCATION_FILTERS = [
+  { value: "ALL", label: "All Locations" },
+  { value: "BICOL", label: "All Bicol" },
+  { value: "NAGA", label: "Naga City & CamSur" },
+  { value: "LEGAZPI", label: "Legazpi City & Albay" },
+  { value: "IRIGA", label: "Iriga City" },
+  { value: "MANILA", label: "Metro Manila" },
+  { value: "CEBU", label: "Cebu" },
+  { value: "CLARK", label: "Clark / Pampanga" },
+  { value: "REMOTE", label: "Remote / Hybrid" },
+] as const
+
+export type LocationFilter = (typeof LOCATION_FILTERS)[number]["value"]
+
+export function extractLocationText(notes: string): string {
+  const match = /^\[[^\]]+\]\s*([^—|]+)/.exec(notes.trim())
+  return (match ? match[1] : notes).toLowerCase()
+}
+
+export function matchesLocationFilter(
+  row: Pick<Internship, "notes" | "company">,
+  filter: LocationFilter
+): boolean {
+  if (filter === "ALL") return true
+  const loc = `${extractLocationText(row.notes)} ${row.company.toLowerCase()}`
+
+  const isNaga =
+    loc.includes("naga") ||
+    loc.includes("pili") ||
+    loc.includes("pamplona") ||
+    loc.includes("caramoan") ||
+    (loc.includes("camarines sur") && !loc.includes("iriga"))
+  const isLegazpi =
+    loc.includes("legazpi") ||
+    loc.includes("albay") ||
+    loc.includes("daraga") ||
+    loc.includes("guinobatan") ||
+    loc.includes("tiwi")
+  const isIriga = loc.includes("iriga")
+
+  switch (filter) {
+    case "NAGA":
+      return isNaga
+    case "LEGAZPI":
+      return isLegazpi
+    case "IRIGA":
+      return isIriga
+    case "BICOL":
+      return isNaga || isLegazpi || isIriga || loc.includes("bicol")
+    case "MANILA":
+      return /manila|makati|taguig|bgc|pasig|quezon city|mandaluyong|muntinlupa|alabang|para[nñ]aque|san juan|ortigas/.test(
+        loc
+      )
+    case "CEBU":
+      return loc.includes("cebu")
+    case "CLARK":
+      return loc.includes("clark") || loc.includes("pampanga")
+    case "REMOTE":
+      return loc.includes("remote") || loc.includes("hybrid")
+    default:
+      return true
+  }
 }
 
 export type FollowUpState = "overdue" | "due_today" | "upcoming" | "closed" | "none"

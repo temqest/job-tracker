@@ -83,9 +83,12 @@ export async function updateInternship(
   if (index === -1) return null
 
   const existing = rows[index]
+  const cleanPatch = Object.fromEntries(
+    Object.entries(patch).filter(([, value]) => value !== undefined)
+  ) as UpdateInternshipInput
   const updated: Internship = InternshipSchema.parse({
     ...existing,
-    ...patch,
+    ...cleanPatch,
     id: existing.id,
     createdAt: existing.createdAt,
     updatedAt: new Date().toISOString(),

@@ -1,14 +1,16 @@
 "use client"
 
+import { LayoutDashboard } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-export type SheetTabId = "all" | "followup" | "active" | "closed"
+export type SheetTabId = "dashboard" | "all" | "followup" | "active" | "closed"
 
 export interface SheetTabItem {
   id: SheetTabId
   label: string
-  count: number
+  count?: number
   highlight?: boolean
+  icon?: "dashboard"
 }
 
 interface SheetTabsProps {
@@ -41,28 +43,41 @@ export function SheetTabs({
                   : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
               )}
             >
+              {tab.icon === "dashboard" && (
+                <LayoutDashboard className="size-3.5 shrink-0" />
+              )}
               <span>{tab.label}</span>
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-0.2 font-mono text-[10px]",
-                  tab.highlight && tab.count > 0
-                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                    : "bg-muted text-muted-foreground"
-                )}
-              >
-                {tab.count}
-              </span>
+              {typeof tab.count === "number" && (
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.2 font-mono text-[10px]",
+                    tab.highlight && tab.count > 0
+                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                      : "bg-muted text-muted-foreground"
+                  )}
+                >
+                  {tab.count}
+                </span>
+              )}
             </button>
           )
         })}
       </div>
 
       <div className="hidden items-center gap-3 pr-2 text-[11px] text-muted-foreground sm:flex">
-        <span className="font-mono">
-          {visibleCount} row{visibleCount === 1 ? "" : "s"}
-        </span>
-        <span>·</span>
-        <span>Enter to edit · Tab / Arrows to move</span>
+        {activeTab === "dashboard" ? (
+          <span className="font-mono">
+            {visibleCount} total tracked
+          </span>
+        ) : (
+          <>
+            <span className="font-mono">
+              {visibleCount} row{visibleCount === 1 ? "" : "s"}
+            </span>
+            <span>·</span>
+            <span>Enter to edit · Tab / Arrows to move</span>
+          </>
+        )}
       </div>
     </footer>
   )
