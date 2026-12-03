@@ -18,6 +18,38 @@ const DATA_DIR = path.join(process.cwd(), "data")
 const DATA_FILE = path.join(DATA_DIR, "internships.json")
 const KITS_FILE = path.join(DATA_DIR, "kits.json")
 
+export function isServerReadOnly(): boolean {
+  return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME)
+}
+
+function isReadOnlyError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+  const code = (error as { code?: string }).code
+  return code === "EROFS" || code === "EACCES" || code === "EPERM"
+}
+
+async function safeReadJsonArray(filePath: string): Promise<unknown[]> {
+  try {
+    const raw = await fs.readFile(filePath, "utf-8")
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch (error) {
+    const code = (error as { code?: string })?.code
+    if (code === "ENOENT") {
+      if (!isServerReadOnly()) {
+        try {
+          await fs.mkdir(DATA_DIR, { recursive: true })
+          await fs.writeFile(filePath, JSON.stringify([], null, 2), "utf-8")
+        } catch (writeErr) {
+          if (!isReadOnlyError(writeErr)) throw writeErr
+        }
+      }
+      return []
+    }
+    throw error
+  }
+}
+
 async function ensureDataFile(): Promise<void> {
   await fs.mkdir(DATA_DIR, { recursive: true })
   try {
@@ -28,10 +60,7 @@ async function ensureDataFile(): Promise<void> {
 }
 
 export async function readInternships(): Promise<Internship[]> {
-  await ensureDataFile()
-  const raw = await fs.readFile(DATA_FILE, "utf-8")
-  const parsed = JSON.parse(raw)
-  if (!Array.isArray(parsed)) return []
+  const parsed = await safeReadJsonArray(DATA_FILE)
   return parsed
     .map((item) => InternshipSchema.safeParse(item))
     .filter((res): res is { success: true; data: Internship } => res.success)
@@ -133,10 +162,7 @@ async function ensureKitsFile(): Promise<void> {
 }
 
 export async function readKits(): Promise<ApplicationKit[]> {
-  await ensureKitsFile()
-  const raw = await fs.readFile(KITS_FILE, "utf-8")
-  const parsed = JSON.parse(raw)
-  if (!Array.isArray(parsed)) return []
+  const parsed = await safeReadJsonArray(KITS_FILE)
   return parsed
     .map((item) => ApplicationKitSchema.safeParse(item))
     .filter((res): res is { success: true; data: ApplicationKit } => res.success)

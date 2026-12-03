@@ -1,5 +1,5 @@
 import { SheetTracker } from "@/components/sheet/sheet-tracker"
-import { readInternships, readKits } from "@/lib/storage"
+import { isServerReadOnly, readInternships, readKits } from "@/lib/storage"
 
 export const dynamic = "force-dynamic"
 
@@ -8,5 +8,11 @@ export default async function HomePage() {
     readInternships(),
     readKits(),
   ])
-  return <SheetTracker initialData={initialData} initialKits={initialKits} />
+  return (
+    <SheetTracker
+      initialData={initialData}
+      initialKits={initialKits}
+      isReadOnlyFs={isServerReadOnly()}
+    />
+  )
 }

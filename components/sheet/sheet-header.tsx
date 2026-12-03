@@ -1,6 +1,14 @@
 "use client"
 
-import { Check, AlertCircle, Loader2, HelpCircle, Table2 } from "lucide-react"
+import {
+  AlertCircle,
+  Check,
+  Download,
+  HelpCircle,
+  Loader2,
+  RotateCcw,
+  Table2,
+} from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -13,14 +21,20 @@ export type SaveStatus = "saved" | "saving" | "error"
 
 interface SheetHeaderProps {
   saveStatus: SaveStatus
+  storageMode: "file" | "browser"
   dueCount: number
   onJumpToFollowUp: () => void
+  onExportJson: () => void
+  onResetBrowserData?: () => void
 }
 
 export function SheetHeader({
   saveStatus,
+  storageMode,
   dueCount,
   onJumpToFollowUp,
+  onExportJson,
+  onResetBrowserData,
 }: SheetHeaderProps) {
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b bg-background px-3">
@@ -48,7 +62,9 @@ export function SheetHeader({
             {saveStatus === "saved" && (
               <>
                 <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
-                <span>Saved</span>
+                <span>
+                  {storageMode === "browser" ? "Saved (Browser)" : "Saved"}
+                </span>
               </>
             )}
             {saveStatus === "error" && (
@@ -62,6 +78,30 @@ export function SheetHeader({
       </div>
 
       <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onExportJson}
+          title="Download internships.json backup"
+          className="hidden h-7 gap-1.5 px-2 text-xs sm:inline-flex"
+        >
+          <Download className="size-3.5" />
+          JSON
+        </Button>
+
+        {storageMode === "browser" && onResetBrowserData && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onResetBrowserData}
+            title="Reset browser edits back to repo internships.json"
+            className="hidden h-7 gap-1 px-2 text-xs text-muted-foreground sm:inline-flex"
+          >
+            <RotateCcw className="size-3" />
+            Sync Repo
+          </Button>
+        )}
+
         {dueCount > 0 ? (
           <button
             type="button"

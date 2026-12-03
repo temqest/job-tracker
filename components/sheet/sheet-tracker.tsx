@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   ApplicationKit,
   CLOSED_STATUSES,
@@ -28,6 +28,26 @@ import { TemplatesView } from "./templates-view"
 interface SheetTrackerProps {
   initialData: Internship[]
   initialKits: ApplicationKit[]
+  isReadOnlyFs?: boolean
+}
+
+const ROWS_STORAGE_KEY = "ojt_tracker_rows_v1"
+const KITS_STORAGE_KEY = "ojt_tracker_kits_v1"
+
+function saveBrowserRows(next: Internship[]) {
+  try {
+    window.localStorage.setItem(ROWS_STORAGE_KEY, JSON.stringify(next))
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function saveBrowserKits(next: ApplicationKit[]) {
+  try {
+    window.localStorage.setItem(KITS_STORAGE_KEY, JSON.stringify(next))
+  } catch {
+    // ignore quota errors
+  }
 }
 
 function escapeCsvField(val: string): string {
@@ -37,9 +57,16 @@ function escapeCsvField(val: string): string {
   return val
 }
 
-export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
+export function SheetTracker({
+  initialData,
+  initialKits,
+  isReadOnlyFs = false,
+}: SheetTrackerProps) {
   const [rows, setRows] = useState<Internship[]>(initialData)
   const [kits, setKits] = useState<ApplicationKit[]>(initialKits)
+  const [storageMode, setStorageMode] = useState<"file" | "browser">(
+    isReadOnlyFs ? "browser" : "file"
+  )
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved")
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<InternshipStatus | "ALL">(
@@ -53,6 +80,35 @@ export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
   const [initialEditValue, setInitialEditValue] = useState<string | null>(null)
 
   const todayStr = getTodayDateString()
+
+  useEffect(() => {
+    if (!isReadOnlyFs) return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (cancelled) return
+      try {
+        const savedRows = window.localStorage.getItem(ROWS_STORAGE_KEY)
+        if (savedRows) {
+          const parsed = JSON.parse(savedRows)
+          if (Array.isArray(parsed)) {
+            setRows(parsed)
+          }
+        }
+        const savedKits = window.localStorage.getItem(KITS_STORAGE_KEY)
+        if (savedKits) {
+          const parsed = JSON.parse(savedKits)
+          if (Array.isArray(parsed)) {
+            setKits(parsed)
+          }
+        }
+      } catch {
+        // ignore malformed localStorage
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isReadOnlyFs])
 
   const dueCount = useMemo(
     () =>
@@ -124,9 +180,41 @@ export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
   }, [rows, activeTab, statusFilter, locationFilter, searchQuery, todayStr])
 
   async function handleAddRow() {
+    const today = getTodayDateString()
+    if (storageMode === "browser") {
+      const now = new Date().toISOString()
+      const created: Internship = {
+        id: crypto.randomUUID(),
+        company: "",
+        role: "",
+        status: "Applied",
+        dateSent: today,
+        followUpDate: suggestFollowUpDate(today, 7),
+        contact: "",
+        applicationLink: "",
+        notes: "",
+        createdAt: now,
+        updatedAt: now,
+      }
+      setRows((prev) => {
+        const next = [...prev, created]
+        saveBrowserRows(next)
+        return next
+      })
+      setActiveTab("all")
+      setStatusFilter("ALL")
+      setLocationFilter("ALL")
+      setSearchQuery("")
+      const targetCell: ActiveCell = { rowId: created.id, colKey: "company" }
+      setActiveCell(targetCell)
+      setEditingCell(targetCell)
+      setInitialEditValue("")
+      setSaveStatus("saved")
+      return
+    }
+
     setSaveStatus("saving")
     try {
-      const today = getTodayDateString()
       const res = await fetch("/api/internships", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -170,13 +258,18 @@ export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
       patch.followUpDate = suggestFollowUpDate(value, 7)
     }
 
-    setRows((prev) =>
-      prev.map((r) =>
-        r.id === id ? { ...r, ...patch, updatedAt: new Date().toISOString() } : r
-      )
+    const nextRows = rows.map((r) =>
+      r.id === id ? { ...r, ...patch, updatedAt: new Date().toISOString() } : r
     )
-    setSaveStatus("saving")
+    setRows(nextRows)
 
+    if (storageMode === "browser") {
+      saveBrowserRows(nextRows)
+      setSaveStatus("saved")
+      return
+    }
+
+    setSaveStatus("saving")
     try {
       const res = await fetch(`/api/internships/${id}`, {
         method: "PATCH",
@@ -196,10 +289,17 @@ export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
     const ids = Array.from(selectedIds)
     if (ids.length === 0) return
 
-    setRows((prev) => prev.filter((r) => !selectedIds.has(r.id)))
+    const nextRows = rows.filter((r) => !selectedIds.has(r.id))
+    setRows(nextRows)
     setSelectedIds(new Set())
-    setSaveStatus("saving")
 
+    if (storageMode === "browser") {
+      saveBrowserRows(nextRows)
+      setSaveStatus("saved")
+      return
+    }
+
+    setSaveStatus("saving")
     try {
       const res = await fetch("/api/internships", {
         method: "DELETE",
@@ -216,6 +316,31 @@ export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
   async function handleCreateKit(
     input?: CreateApplicationKitInput
   ): Promise<ApplicationKit | null> {
+    if (storageMode === "browser") {
+      const now = new Date().toISOString()
+      const created: ApplicationKit = {
+        id: crypto.randomUUID(),
+        name: input?.name ?? "New Application Kit",
+        targetRole: input?.targetRole ?? "",
+        resumeLabel: input?.resumeLabel ?? "",
+        resumeLink: input?.resumeLink ?? "",
+        portfolioLink: input?.portfolioLink ?? "",
+        emailSubject: input?.emailSubject ?? "",
+        emailBody: input?.emailBody ?? "",
+        coverNote: input?.coverNote ?? "",
+        notes: input?.notes ?? "",
+        createdAt: now,
+        updatedAt: now,
+      }
+      setKits((prev) => {
+        const next = [...prev, created]
+        saveBrowserKits(next)
+        return next
+      })
+      setSaveStatus("saved")
+      return created
+    }
+
     setSaveStatus("saving")
     try {
       const res = await fetch("/api/kits", {
@@ -239,6 +364,16 @@ export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
     id: string,
     patch: UpdateApplicationKitInput
   ) {
+    if (storageMode === "browser") {
+      const nextKits = kits.map((k) =>
+        k.id === id ? { ...k, ...patch, updatedAt: new Date().toISOString() } : k
+      )
+      setKits(nextKits)
+      saveBrowserKits(nextKits)
+      setSaveStatus("saved")
+      return
+    }
+
     setSaveStatus("saving")
     try {
       const res = await fetch(`/api/kits/${id}`, {
@@ -256,7 +391,15 @@ export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
   }
 
   async function handleDeleteKit(id: string) {
-    setKits((prev) => prev.filter((k) => k.id !== id))
+    const nextKits = kits.filter((k) => k.id !== id)
+    setKits(nextKits)
+
+    if (storageMode === "browser") {
+      saveBrowserKits(nextKits)
+      setSaveStatus("saved")
+      return
+    }
+
     setSaveStatus("saving")
     try {
       const res = await fetch(`/api/kits/${id}`, {
@@ -280,13 +423,17 @@ export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
       dateSent,
       followUpDate,
     }
-    setRows((prev) =>
-      prev.map((r) =>
-        r.id === rowId
-          ? { ...r, ...patch, updatedAt: new Date().toISOString() }
-          : r
-      )
+    const nextRows = rows.map((r) =>
+      r.id === rowId ? { ...r, ...patch, updatedAt: new Date().toISOString() } : r
     )
+    setRows(nextRows)
+
+    if (storageMode === "browser") {
+      saveBrowserRows(nextRows)
+      setSaveStatus("saved")
+      return
+    }
+
     setSaveStatus("saving")
     try {
       const res = await fetch(`/api/internships/${rowId}`, {
@@ -301,6 +448,31 @@ export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
     } catch {
       setSaveStatus("error")
     }
+  }
+
+  function handleExportJson() {
+    const blob = new Blob([JSON.stringify(rows, null, 2)], {
+      type: "application/json;charset=utf-8;",
+    })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = "internships.json"
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function handleResetBrowserData() {
+    try {
+      window.localStorage.removeItem(ROWS_STORAGE_KEY)
+      window.localStorage.removeItem(KITS_STORAGE_KEY)
+    } catch {
+      // ignore
+    }
+    setRows(initialData)
+    setKits(initialKits)
+    setStorageMode(isReadOnlyFs ? "browser" : "file")
+    setSaveStatus("saved")
   }
 
   function handleExportCsv() {
@@ -434,8 +606,11 @@ export function SheetTracker({ initialData, initialKits }: SheetTrackerProps) {
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       <SheetHeader
         saveStatus={saveStatus}
+        storageMode={storageMode}
         dueCount={dueCount}
         onJumpToFollowUp={() => setActiveTab("followup")}
+        onExportJson={handleExportJson}
+        onResetBrowserData={handleResetBrowserData}
       />
       {activeTab === "dashboard" ? (
         <DashboardView
