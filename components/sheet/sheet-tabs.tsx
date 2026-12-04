@@ -33,8 +33,8 @@ export function SheetTabs({
   visibleCount,
 }: SheetTabsProps) {
   return (
-    <footer className="flex h-9 shrink-0 items-center justify-between border-t bg-[#f8f9fa] px-2 dark:bg-muted/30">
-      <div className="flex h-full items-center gap-0.5 overflow-x-auto">
+    <footer className="flex h-11 shrink-0 items-center justify-between border-t bg-[#f8f9fa] px-1.5 sm:h-9 sm:px-2 dark:bg-muted/30">
+      <div className="flex h-full w-full items-center gap-0.5 overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto">
         {tabs.map((tab) => {
           const isActive = tab.id === activeTab
           return (
@@ -43,7 +43,7 @@ export function SheetTabs({
               type="button"
               onClick={() => onTabChange(tab.id)}
               className={cn(
-                "flex h-full items-center gap-1.5 border-x border-transparent px-3 text-xs whitespace-nowrap transition-colors",
+                "flex h-full shrink-0 snap-start items-center gap-1.5 border-x border-transparent px-3.5 text-xs whitespace-nowrap transition-colors sm:px-3",
                 isActive
                   ? "border-x-border border-b-2 border-b-[#188038] bg-background font-medium text-[#188038] dark:border-b-emerald-400 dark:text-emerald-400"
                   : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"

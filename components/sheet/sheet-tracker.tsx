@@ -603,7 +603,7 @@ export function SheetTracker({
   }, [activeCell, filteredRows, todayStr])
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background">
       <SheetHeader
         saveStatus={saveStatus}
         storageMode={storageMode}

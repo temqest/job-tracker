@@ -6,11 +6,18 @@ import {
   Download,
   HelpCircle,
   Loader2,
+  MoreVertical,
   RotateCcw,
   Table2,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Popover,
   PopoverContent,
@@ -37,32 +44,33 @@ export function SheetHeader({
   onResetBrowserData,
 }: SheetHeaderProps) {
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b bg-background px-3">
-      <div className="flex items-center gap-2.5">
+    <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b bg-background px-2.5 sm:px-3">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
         <div
-          className="flex size-7 items-center justify-center rounded-sm bg-[#188038] text-white"
+          className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-[#188038] text-white"
           aria-hidden="true"
         >
           <Table2 className="size-4" />
         </div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-sm font-semibold tracking-tight text-foreground">
-            OJT Internship Tracker
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">
+            OJT Tracker
+            <span className="sr-only"> — OJT Internship Tracker</span>
           </h1>
           <span className="hidden text-xs text-muted-foreground sm:inline">
             ·
           </span>
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          <div className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground sm:text-xs">
             {saveStatus === "saving" && (
               <>
                 <Loader2 className="size-3 animate-spin" />
-                <span>Saving...</span>
+                <span className="hidden sm:inline">Saving...</span>
               </>
             )}
             {saveStatus === "saved" && (
               <>
                 <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
-                <span>
+                <span className="hidden sm:inline">
                   {storageMode === "browser" ? "Saved (Browser)" : "Saved"}
                 </span>
               </>
@@ -77,7 +85,7 @@ export function SheetHeader({
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <Button
           variant="outline"
           size="sm"
@@ -106,16 +114,53 @@ export function SheetHeader({
           <button
             type="button"
             onClick={onJumpToFollowUp}
-            className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100 sm:h-7 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950"
           >
-            <span className="size-1.5 rounded-full bg-amber-500" />
-            {dueCount} follow-up{dueCount === 1 ? "" : "s"} due
+            <span className="size-1.5 shrink-0 rounded-full bg-amber-500" />
+            <span>
+              {dueCount}{" "}
+              <span className="sm:hidden">due</span>
+              <span className="hidden sm:inline">
+                follow-up{dueCount === 1 ? "" : "s"} due
+              </span>
+            </span>
           </button>
         ) : (
-          <Badge variant="secondary" className="text-xs font-normal">
-            No follow-ups due
+          <Badge variant="secondary" className="h-7 px-2 text-xs font-normal">
+            <span className="sm:hidden">0 due</span>
+            <span className="hidden sm:inline">No follow-ups due</span>
           </Badge>
         )}
+
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="More header actions"
+                className="size-9 text-muted-foreground sm:hidden"
+              />
+            }
+          >
+            <MoreVertical className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem onClick={onExportJson} className="gap-2 py-2 text-xs">
+              <Download className="size-3.5" />
+              Export JSON Backup
+            </DropdownMenuItem>
+            {storageMode === "browser" && onResetBrowserData && (
+              <DropdownMenuItem
+                onClick={onResetBrowserData}
+                className="gap-2 py-2 text-xs"
+              >
+                <RotateCcw className="size-3.5" />
+                Sync Repo Data
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         <Popover>
           <PopoverTrigger
@@ -124,7 +169,7 @@ export function SheetHeader({
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Keyboard shortcuts"
-                className="text-muted-foreground"
+                className="hidden text-muted-foreground sm:inline-flex"
               />
             }
           >
