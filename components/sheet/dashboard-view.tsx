@@ -183,8 +183,8 @@ export function DashboardView({
   }, [rows, todayStr])
 
   return (
-    <main className="flex-1 overflow-y-auto bg-[#f8f9fa] p-4 sm:p-6 dark:bg-background">
-      <div className="mx-auto max-w-6xl space-y-5">
+    <main className="flex-1 overflow-y-auto bg-[#f8f9fa] p-3 sm:p-6 dark:bg-background">
+      <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
         {/* Top bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -195,12 +195,12 @@ export function DashboardView({
               Live overview of your OJT pipeline, completed applications, and follow-up schedule.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Button
               variant="outline"
               size="sm"
               onClick={() => onJumpToTab("all")}
-              className="h-7 gap-1.5 bg-background text-xs"
+              className="h-9 flex-1 gap-1.5 bg-background text-xs sm:h-7 sm:flex-none"
             >
               View All Rows
               <ArrowRight className="size-3.5" />
@@ -209,7 +209,7 @@ export function DashboardView({
               <Button
                 size="sm"
                 onClick={() => onJumpToTab("followup")}
-                className="h-7 gap-1.5 bg-amber-600 text-xs text-white hover:bg-amber-700 dark:bg-amber-600 dark:hover:bg-amber-700"
+                className="h-9 flex-1 gap-1.5 bg-amber-600 text-xs text-white hover:bg-amber-700 sm:h-7 sm:flex-none dark:bg-amber-600 dark:hover:bg-amber-700"
               >
                 <CalendarClock className="size-3.5" />
                 Review {stats.overdue + stats.dueToday} Due Follow-ups
@@ -314,9 +314,9 @@ export function DashboardView({
                     key={status}
                     type="button"
                     onClick={() => onSelectStatus(status)}
-                    className="group flex w-full items-center gap-3 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-muted/60"
+                    className="group flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-muted/60 sm:flex-nowrap sm:py-1"
                   >
-                    <div className="w-36 shrink-0">
+                    <div className="sm:w-36 sm:shrink-0">
                       <span
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
@@ -328,7 +328,7 @@ export function DashboardView({
                         {status}
                       </span>
                     </div>
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                    <div className="order-3 h-2 w-full overflow-hidden rounded-full bg-muted sm:order-none sm:flex-1">
                       <div
                         className={cn(
                           "h-full rounded-full transition-all duration-300",
@@ -337,7 +337,7 @@ export function DashboardView({
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <div className="w-16 shrink-0 text-right font-mono text-xs text-muted-foreground group-hover:text-foreground">
+                    <div className="shrink-0 text-right font-mono text-xs text-muted-foreground group-hover:text-foreground sm:w-16">
                       <span className="font-medium text-foreground">{count}</span>{" "}
                       <span className="text-[10px]">({pct}%)</span>
                     </div>
@@ -477,18 +477,18 @@ export function DashboardView({
                       key={region.key}
                       type="button"
                       onClick={() => onSelectLocation(region.key)}
-                      className="flex w-full items-center gap-3 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-muted/60"
+                      className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-md px-1.5 py-1.5 text-left transition-colors hover:bg-muted/60 sm:flex-nowrap sm:py-1"
                     >
-                      <span className="w-36 shrink-0 truncate text-xs text-foreground">
+                      <span className="truncate text-xs text-foreground sm:w-36 sm:shrink-0">
                         {region.label}
                       </span>
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                      <div className="order-3 h-2 w-full overflow-hidden rounded-full bg-muted sm:order-none sm:flex-1">
                         <div
                           className="h-full rounded-full bg-[#188038] dark:bg-emerald-500"
                           style={{ width: `${sentPct}%` }}
                         />
                       </div>
-                      <span className="w-16 shrink-0 text-right font-mono text-xs text-muted-foreground">
+                      <span className="shrink-0 text-right font-mono text-xs text-muted-foreground sm:w-16">
                         <strong className="text-foreground">{region.sent}</strong>/
                         {region.total}
                       </span>
@@ -513,33 +513,35 @@ export function DashboardView({
             </div>
 
             {stats.activityTimeline.length > 0 ? (
-              <div className="mb-4 flex h-24 items-end gap-1.5 rounded-md border bg-muted/20 px-3 pt-4 pb-2">
-                {stats.activityTimeline.map((item) => {
-                  const heightPct = Math.max(
-                    12,
-                    Math.round((item.count / stats.maxDailyCount) * 100)
-                  )
-                  return (
-                    <div
-                      key={item.date}
-                      className="flex flex-1 flex-col items-center gap-1"
-                      title={`${item.date}: ${item.count} sent`}
-                    >
-                      <span className="font-mono text-[10px] text-muted-foreground">
-                        {item.count}
-                      </span>
-                      <div className="flex w-full flex-1 items-end justify-center">
-                        <div
-                          className="w-full max-w-7 rounded-t-sm bg-[#188038]/85 dark:bg-emerald-500/85"
-                          style={{ height: `${heightPct}%` }}
-                        />
+              <div className="mb-4 overflow-x-auto rounded-md border bg-muted/20">
+                <div className="flex h-24 min-w-[260px] items-end gap-1.5 px-3 pt-4 pb-2">
+                  {stats.activityTimeline.map((item) => {
+                    const heightPct = Math.max(
+                      12,
+                      Math.round((item.count / stats.maxDailyCount) * 100)
+                    )
+                    return (
+                      <div
+                        key={item.date}
+                        className="flex flex-1 flex-col items-center gap-1"
+                        title={`${item.date}: ${item.count} sent`}
+                      >
+                        <span className="font-mono text-[10px] text-muted-foreground">
+                          {item.count}
+                        </span>
+                        <div className="flex w-full flex-1 items-end justify-center">
+                          <div
+                            className="w-full max-w-7 rounded-t-sm bg-[#188038]/85 dark:bg-emerald-500/85"
+                            style={{ height: `${heightPct}%` }}
+                          />
+                        </div>
+                        <span className="font-mono text-[10px] text-muted-foreground">
+                          {item.shortDate}
+                        </span>
                       </div>
-                      <span className="font-mono text-[10px] text-muted-foreground">
-                        {item.shortDate}
-                      </span>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
               </div>
             ) : (
               <div className="mb-4 flex h-20 items-center justify-center rounded-md border border-dashed text-xs text-muted-foreground">
