@@ -97,6 +97,7 @@ export function TemplatesView({
   })
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [drafts, setDrafts] = useState<Record<string, UpdateApplicationKitInput>>({})
+  const [mobilePane, setMobilePane] = useState<"editor" | "preview">("preview")
 
   const activeKit = useMemo(() => {
     return kits.find((k) => k.id === selectedKitId) ?? kits[0] ?? null
@@ -241,9 +242,76 @@ export function TemplatesView({
   )}&body=${encodeURIComponent(renderedBody)}`
 
   return (
-    <main className="flex flex-1 overflow-hidden bg-[#f8f9fa] dark:bg-background">
-      {/* Left Sidebar: Saved Kits */}
-      <aside className="flex w-64 shrink-0 flex-col border-r bg-background sm:w-72">
+    <main className="flex flex-1 flex-col overflow-hidden bg-[#f8f9fa] lg:flex-row dark:bg-background">
+      {/* Mobile Kit Selector & Pane Switcher */}
+      <div className="shrink-0 space-y-2 border-b bg-background px-3 py-2.5 lg:hidden">
+        <div className="flex items-center gap-2">
+          <Select
+            value={activeKit?.id ?? ""}
+            onValueChange={(val) => {
+              if (val) setSelectedKitId(val)
+            }}
+          >
+            <SelectTrigger className="h-9 min-w-0 flex-1 bg-background text-sm">
+              <SelectValue placeholder="Select a kit..." />
+            </SelectTrigger>
+            <SelectContent>
+              {kits.map((kit) => (
+                <SelectItem key={kit.id} value={kit.id} className="text-sm">
+                  {kit.name || "Untitled Kit"}
+                  {drafts[kit.id] ? " •" : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            size="sm"
+            onClick={() => {
+              handleNewKit(kits.length === 0)
+              setMobilePane("editor")
+            }}
+            className="h-9 shrink-0 gap-1 bg-[#188038] px-3 text-xs text-white hover:bg-[#146c2e] dark:bg-emerald-600 dark:hover:bg-emerald-700"
+          >
+            <Plus className="size-3.5" />
+            New Kit
+          </Button>
+        </div>
+
+        {activeDraft && (
+          <div className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
+            <button
+              type="button"
+              onClick={() => setMobilePane("preview")}
+              className={cn(
+                "h-8 rounded-sm text-xs font-medium transition-colors",
+                mobilePane === "preview"
+                  ? "bg-background text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Pick &amp; Submit
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobilePane("editor")}
+              className={cn(
+                "flex h-8 items-center justify-center gap-1.5 rounded-sm text-xs font-medium transition-colors",
+                mobilePane === "editor"
+                  ? "bg-background text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <span>Edit Template</span>
+              {isDirty && (
+                <span className="size-1.5 rounded-full bg-amber-500" />
+              )}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Left Sidebar: Saved Kits */}
+      <aside className="hidden w-72 shrink-0 flex-col border-r bg-background lg:flex">
         <div className="flex items-center justify-between gap-2 border-b px-3 py-2.5">
           <div className="flex items-center gap-1.5">
             <FileText className="size-4 text-[#188038] dark:text-emerald-400" />
@@ -361,10 +429,15 @@ export function TemplatesView({
           </Button>
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-          <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-12">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5">
+          <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-12 lg:gap-5">
             {/* Editor Column */}
-            <section className="space-y-4 rounded-lg border bg-card p-4 shadow-2xs lg:col-span-7">
+            <section
+              className={cn(
+                "space-y-4 rounded-lg border bg-card p-3.5 shadow-2xs sm:p-4 lg:col-span-7",
+                mobilePane !== "editor" && "hidden lg:block"
+              )}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                 <div>
                   <h3 className="text-sm font-semibold text-foreground">
@@ -387,7 +460,7 @@ export function TemplatesView({
                     variant="outline"
                     size="sm"
                     onClick={handleDuplicateKit}
-                    className="h-7 gap-1 px-2 text-xs"
+                    className="h-8 gap-1 px-2.5 text-xs sm:h-7 sm:px-2"
                     title="Duplicate kit"
                   >
                     <Copy className="size-3" />
@@ -397,7 +470,7 @@ export function TemplatesView({
                     variant="outline"
                     size="sm"
                     onClick={() => onDeleteKit(activeDraft.id)}
-                    className="h-7 gap-1 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    className="h-8 gap-1 px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive sm:h-7 sm:px-2"
                     title="Delete kit"
                   >
                     <Trash2 className="size-3" />
@@ -406,7 +479,7 @@ export function TemplatesView({
                     size="sm"
                     disabled={!isDirty}
                     onClick={handleSave}
-                    className="h-7 gap-1 bg-[#188038] px-2.5 text-xs text-white hover:bg-[#146c2e] disabled:opacity-50 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+                    className="h-8 gap-1 bg-[#188038] px-3 text-xs text-white hover:bg-[#146c2e] disabled:opacity-50 sm:h-7 sm:px-2.5 dark:bg-emerald-600 dark:hover:bg-emerald-700"
                   >
                     <Save className="size-3" />
                     {isDirty ? "Save" : "Saved"}
@@ -420,7 +493,7 @@ export function TemplatesView({
                     value={activeDraft.name}
                     onChange={(e) => updateField("name", e.target.value)}
                     placeholder="e.g. Full-Stack / Next.js"
-                    className="h-8 text-xs"
+                    className="h-9 text-base sm:h-8 sm:text-xs"
                   />
                 </Field>
                 <Field label="Default Target Role">
@@ -428,7 +501,7 @@ export function TemplatesView({
                     value={activeDraft.targetRole}
                     onChange={(e) => updateField("targetRole", e.target.value)}
                     placeholder="e.g. Full-Stack Developer Intern"
-                    className="h-8 text-xs"
+                    className="h-9 text-base sm:h-8 sm:text-xs"
                   />
                 </Field>
                 <Field label="CV / Resume File Label">
@@ -436,7 +509,7 @@ export function TemplatesView({
                     value={activeDraft.resumeLabel}
                     onChange={(e) => updateField("resumeLabel", e.target.value)}
                     placeholder="e.g. Patrick_Villamer_FullStack_CV.pdf"
-                    className="h-8 font-mono text-xs"
+                    className="h-9 font-mono text-base sm:h-8 sm:text-xs"
                   />
                 </Field>
                 <Field label="CV / Resume Link (Drive / URL / Path)">
@@ -445,7 +518,7 @@ export function TemplatesView({
                       value={activeDraft.resumeLink}
                       onChange={(e) => updateField("resumeLink", e.target.value)}
                       placeholder="https://drive.google.com/..."
-                      className="h-8 text-xs"
+                      className="h-9 text-base sm:h-8 sm:text-xs"
                     />
                     {activeDraft.resumeLink && (
                       <Button
@@ -456,7 +529,7 @@ export function TemplatesView({
                           handleCopy("resumeLink", activeDraft.resumeLink)
                         }
                         title="Copy CV link"
-                        className="h-8 w-8 shrink-0"
+                        className="h-9 w-9 shrink-0 sm:h-8 sm:w-8"
                       >
                         {copiedKey === "resumeLink" ? (
                           <Check className="size-3.5 text-emerald-600" />
@@ -474,7 +547,7 @@ export function TemplatesView({
                   value={activeDraft.portfolioLink}
                   onChange={(e) => updateField("portfolioLink", e.target.value)}
                   placeholder="https://github.com/..."
-                  className="h-8 text-xs"
+                  className="h-9 text-base sm:h-8 sm:text-xs"
                 />
               </Field>
 
@@ -483,7 +556,7 @@ export function TemplatesView({
                   value={activeDraft.emailSubject}
                   onChange={(e) => updateField("emailSubject", e.target.value)}
                   placeholder="OJT / Internship Application — {{role}} at {{company}}"
-                  className="h-8 text-xs"
+                  className="h-9 text-base sm:h-8 sm:text-xs"
                 />
               </Field>
 
@@ -493,7 +566,7 @@ export function TemplatesView({
                   value={activeDraft.emailBody}
                   onChange={(e) => updateField("emailBody", e.target.value)}
                   placeholder="Write your email template here..."
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring sm:text-xs"
                 />
               </Field>
 
@@ -504,7 +577,7 @@ export function TemplatesView({
                     value={activeDraft.coverNote}
                     onChange={(e) => updateField("coverNote", e.target.value)}
                     placeholder="Short message for forms or LinkedIn DMs..."
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring"
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring sm:text-xs"
                   />
                 </Field>
                 <Field label="When to Use / Notes">
@@ -513,14 +586,19 @@ export function TemplatesView({
                     value={activeDraft.notes}
                     onChange={(e) => updateField("notes", e.target.value)}
                     placeholder="e.g. Best for React/Next.js or healthcare startups..."
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring"
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring sm:text-xs"
                   />
                 </Field>
               </div>
             </section>
 
             {/* Live Composer / Pick & Submit Column */}
-            <section className="flex flex-col space-y-4 rounded-lg border bg-card p-4 shadow-2xs lg:col-span-5">
+            <section
+              className={cn(
+                "flex flex-col space-y-4 rounded-lg border bg-card p-3.5 shadow-2xs sm:p-4 lg:col-span-5",
+                mobilePane !== "preview" && "hidden lg:flex"
+              )}
+            >
               <div className="border-b pb-3">
                 <h3 className="text-sm font-semibold text-foreground">
                   Pick &amp; Submit Preview
@@ -720,7 +798,7 @@ export function TemplatesView({
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                 <a
                   href={mailtoHref}
-                  className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                  className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:h-8"
                 >
                   <Mail className="size-3.5" />
                   Open in Email App
@@ -730,7 +808,7 @@ export function TemplatesView({
                     type="button"
                     size="sm"
                     onClick={() => onMarkApplied(selectedRow.id)}
-                    className="h-8 gap-1.5 bg-[#188038] px-3 text-xs text-white hover:bg-[#146c2e] dark:bg-emerald-600 dark:hover:bg-emerald-700"
+                    className="h-9 gap-1.5 bg-[#188038] px-3 text-xs text-white hover:bg-[#146c2e] sm:h-8 dark:bg-emerald-600 dark:hover:bg-emerald-700"
                   >
                     <Check className="size-3.5" />
                     Mark as Applied
