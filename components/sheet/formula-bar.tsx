@@ -20,7 +20,7 @@ export function FormulaBar({
   const [draft, setDraft] = useState(value)
 
   return (
-    <div className="flex h-8 shrink-0 items-center border-b bg-background text-xs">
+    <div className="hidden h-8 shrink-0 items-center border-b bg-background text-xs md:flex">
       <div className="flex h-full w-14 shrink-0 items-center justify-center border-r bg-[#f8f9fa] font-mono text-[11px] font-medium text-muted-foreground dark:bg-muted/30">
         {cellRef || "—"}
       </div>
