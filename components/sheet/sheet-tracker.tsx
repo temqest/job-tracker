@@ -19,6 +19,7 @@ import {
 } from "@/lib/types"
 import { DashboardView } from "./dashboard-view"
 import { FormulaBar } from "./formula-bar"
+import { MobileApplicationList } from "./mobile-application-list"
 import { SaveStatus, SheetHeader } from "./sheet-header"
 import { SheetTabId, SheetTabItem, SheetTabs } from "./sheet-tabs"
 import { SheetToolbar } from "./sheet-toolbar"
@@ -78,6 +79,9 @@ export function SheetTracker({
   const [activeCell, setActiveCell] = useState<ActiveCell | null>(null)
   const [editingCell, setEditingCell] = useState<ActiveCell | null>(null)
   const [initialEditValue, setInitialEditValue] = useState<string | null>(null)
+  const [mobileEditingRowId, setMobileEditingRowId] = useState<string | null>(
+    null
+  )
 
   const todayStr = getTodayDateString()
 
@@ -209,6 +213,9 @@ export function SheetTracker({
       setActiveCell(targetCell)
       setEditingCell(targetCell)
       setInitialEditValue("")
+      if (typeof window !== "undefined" && window.innerWidth < 768) {
+        setMobileEditingRowId(created.id)
+      }
       setSaveStatus("saved")
       return
     }
@@ -238,6 +245,9 @@ export function SheetTracker({
       setActiveCell(targetCell)
       setEditingCell(targetCell)
       setInitialEditValue("")
+      if (typeof window !== "undefined" && window.innerWidth < 768) {
+        setMobileEditingRowId(created.id)
+      }
       setSaveStatus("saved")
     } catch {
       setSaveStatus("error")
@@ -307,6 +317,63 @@ export function SheetTracker({
         body: JSON.stringify({ ids }),
       })
       if (!res.ok) throw new Error("Failed to delete rows")
+      setSaveStatus("saved")
+    } catch {
+      setSaveStatus("error")
+    }
+  }
+
+  async function handleUpdateRow(id: string, patch: Partial<Internship>) {
+    const nextRows = rows.map((r) =>
+      r.id === id ? { ...r, ...patch, updatedAt: new Date().toISOString() } : r
+    )
+    setRows(nextRows)
+
+    if (storageMode === "browser") {
+      saveBrowserRows(nextRows)
+      setSaveStatus("saved")
+      return
+    }
+
+    setSaveStatus("saving")
+    try {
+      const res = await fetch(`/api/internships/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      })
+      if (!res.ok) throw new Error("Failed to save row")
+      const json = await res.json()
+      setRows((prev) => prev.map((r) => (r.id === id ? json.data : r)))
+      setSaveStatus("saved")
+    } catch {
+      setSaveStatus("error")
+    }
+  }
+
+  async function handleDeleteRow(id: string) {
+    const nextRows = rows.filter((r) => r.id !== id)
+    setRows(nextRows)
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
+
+    if (storageMode === "browser") {
+      saveBrowserRows(nextRows)
+      setSaveStatus("saved")
+      return
+    }
+
+    setSaveStatus("saving")
+    try {
+      const res = await fetch("/api/internships", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: [id] }),
+      })
+      if (!res.ok) throw new Error("Failed to delete row")
       setSaveStatus("saved")
     } catch {
       setSaveStatus("error")
@@ -667,6 +734,18 @@ export function SheetTracker({
                 )
               }
             }}
+          />
+          <MobileApplicationList
+            rows={filteredRows}
+            selectedIds={selectedIds}
+            editingRowId={mobileEditingRowId}
+            onOpenEditor={setMobileEditingRowId}
+            onToggleRow={handleToggleRow}
+            onToggleAll={handleToggleAll}
+            onCommitCell={handleCommitCell}
+            onUpdateRow={handleUpdateRow}
+            onDeleteRow={handleDeleteRow}
+            onAddRow={handleAddRow}
           />
           <SpreadsheetGrid
             rows={filteredRows}

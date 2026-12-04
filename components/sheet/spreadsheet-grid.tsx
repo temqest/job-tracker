@@ -95,7 +95,7 @@ export function SpreadsheetGrid({
       ref={gridRef}
       tabIndex={0}
       onKeyDown={onKeyDownGrid}
-      className="relative flex-1 overflow-auto bg-background outline-none"
+      className="relative hidden flex-1 overflow-auto bg-background outline-none md:block"
     >
       <table className="w-max min-w-full border-collapse table-fixed select-none">
         <thead className="sticky top-0 z-20 bg-[#f8f9fa] dark:bg-muted">
